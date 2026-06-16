@@ -50,17 +50,38 @@ Text:
 
 
 def register_consistency(text):
-    # Placeholder — implemented in M4
-    return {"score": 0.5, "rationale": "Not yet implemented."}
+    prompt = f"""You are a signal extractor for an AI attribution system. Analyze the following text for EMOTIONAL REGISTER CONSISTENCY only.
+
+Score from 0.0 (AI-like: unnaturally smooth, consistent emotional tone throughout) to 1.0 (human-like: organic shifts in tone, authentic emotional inconsistencies).
+
+Respond ONLY with valid JSON, no markdown:
+{{"score": 0.00, "rationale": "one sentence under 20 words"}}
+
+Text:
+{text[:2000]}"""
+
+    response = client.chat.completions.create(
+        model="llama-3.3-70b-versatile",
+        messages=[{"role": "user", "content": prompt}],
+        max_tokens=100,
+    )
+    raw = response.choices[0].message.content.strip()
+    try:
+        return json.loads(raw)
+    except Exception:
+        return {"score": 0.5, "rationale": "Signal extraction failed."}
 
 
 def compute_confidence(s1, s2):
+    # From planning.md: 0.45*s1 + 0.55*s2
     combined = 0.45 * s1 + 0.55 * s2
+    # From planning.md: abs(combined - 0.5) * 2
     confidence = abs(combined - 0.5) * 2
     return combined, confidence
 
 
 def get_attribution(combined):
+    # From planning.md: <0.35 = human, >0.65 = ai, between = uncertain
     if combined < 0.35:
         return "human"
     if combined > 0.65:
